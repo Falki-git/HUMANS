@@ -109,6 +109,11 @@ colours so the stock `GetBestInitialStartingColors` picks them up; the postfix r
 original agency colours. This temporary-swap trick is the mod's cleverest/most fragile part —
 preserve its ordering exactly.
 
+> **Superseded in the Redux port — see §12.** The port targets *the player's own agency* rather
+> than index 0, reverses the base/accent assignment to match the stock method's crossover, restores
+> from a `[HarmonyFinalizer]` instead of a postfix, and — critically — the class needs a
+> **class-level `[HarmonyPatch]`** or `PatchAll(Assembly)` skips it in silence.
+
 Portrait regeneration is a recurring concern: the mod clears
 `_portraitRenderer._modelsInUse` / `_waitingForModel` and calls `TakeKerbalPortrait` to force
 the photobooth to re-render after attribute changes.
@@ -335,14 +340,113 @@ Reference mods for the same migration: `OrbitalSurveyRedux`, `SASExtendedRedux`.
   dropped during the port).
 
 ### Still open after this pass
-- **Not yet run in-game.** The C# compiles clean, but the editor pipeline hasn't been run and the
-  mod hasn't been loaded since the update.
-- **The pre-existing behavioural bug stands:** names/cultures can be set in the KSC editor, but
-  kerbals don't carry those attributes into the flight scene. Not addressed here — this pass was
-  scoped to compilation and Redux-version compatibility.
 - **Cosmetic:** `MainGuiController.InitializeTab2` names the hair-colour control
   `"skin-color__control"` (copy-paste from the line above). Inert today — no USS rule or `Q<>`
   lookup uses those names — but wrong.
+- **Log noise, not fixed:** `swinfo.asset` leaves `versionCheck` empty, which emits
+  `"version_check": ""` and makes SpaceWarp2.VersionChecking log `Unable to check version for
+  Kerbalkind due to error Malformed URL`. Harmless. Likewise `Copied/localizations/` is empty, so
+  SpaceWarp logs `No localizations found`.
+
+## 12. Harmony patches never applied — root cause of the "attributes don't stick" bugs (2026-08-08)
+
+First in-game session after the Unity 6.5 port surfaced two symptoms the user reported as separate
+bugs. Both were the **same** root cause: **`Patches` was never patched at all.** The whole class was
+silently skipped — zero `[kerbalkind|Patches]` lines in a 73k-line `Player.log`, even though the
+prefix opens with an unconditional `LogInfo`.
+
+**Why.** `Patches` carried method-level `[HarmonyPatch]`/`[HarmonyPrefix]` attributes but **no
+class-level `[HarmonyPatch]`**. SpaceWarp2's `GeneralMod.CreateHarmonyAndPatchAll()` is just
+`new Harmony(guid).PatchAll(GetType().Assembly)`, and `Harmony.PatchAll(Assembly)` runs
+`CreateClassProcessor(type).Patch()` over every type. The `PatchClassProcessor` **constructor**
+does `HarmonyMethodExtensions.GetFromType(type)` and *returns early if the type itself has no
+Harmony attribute*, leaving `containerAttributes` null; `Patch()` then returns `null` immediately.
+Method-level attributes are never even enumerated. **Nothing is logged.**
+
+The legacy plugin never hit this because it called `Harmony.CreateAndPatchAll(typeof(Patches))` —
+an overload that doesn't exist in the Harmony the game now ships (`KSP2_x64_Data/Managed/0Harmony.dll`
+has only `PatchAll()`, `PatchAll(Assembly)`, `PatchAllUncategorized(...)`). The port swapped in
+`CreateHarmonyAndPatchAll()` without adding the class attribute, and the change is invisible at
+compile time.
+
+**Fix:** `[HarmonyPatch]` on the class. A bare, argument-less one is safe — the bulk-patch path in
+`GetBulkMethods()` only triggers on `[HarmonyPatchAll]` or `[HarmonyTargetMethods]`.
+
+### Why that single omission produced both symptoms
+- **"Changes don't persist through sessions."** `KSP.Game.SerializedKerbalAttributes` — the only
+  thing the game writes to the save for a kerbal — holds just `CustomNameKey`, `FirstName`,
+  `Surname`. Every appearance attribute (skin, hair, eyes, body, team colors, biography) is
+  **not persisted by the game at all**; it exists only in the mod's `Campaigns.json` and has to be
+  re-applied to each `KerbalInfo` on every model build. That re-application is the dead prefix's
+  job, so after a reload kerbals reverted to stock. (`Campaigns.json` itself was fine throughout —
+  verified 15 humans with correct names and colors on disk.)
+- **"Different colored suits don't apply at all."** The agency color-swap trick lives entirely
+  inside the same dead prefix.
+
+### Suit colors were also crossed over (found while verifying the above)
+`Kerbal3DModel.BuildCharacterFromLoadedAttributes` overwrites the preloaded attributes **after**
+our prefix returns, and it does so with a deliberate crossover:
+
+```csharp
+AgencyUtils.GetBestInitialStartingColors(out var startingColorBaseOut, out var startingColorAccentOut);
+preloadedAttributes["TEAMCOLOR1"].value = startingColorAccentOut;   // TEAMCOLOR1 <- ACCENT
+preloadedAttributes["TEAMCOLOR2"].value = startingColorBaseOut;     // TEAMCOLOR2 <- BASE
+```
+
+The prefix was setting `SetColorBase(human.TeamColor1)` / `SetColorAccent(human.TeamColor2)`, which
+lands the two suit colors **swapped** relative to what the UI shows and what `Human.TeamColor1/2`
+store. The assignments are now reversed to compensate. Note this also means the mod's own
+`ApplyAllAttributes` writes of `TEAMCOLOR1`/`TEAMCOLOR2` onto the `KerbalInfo` are irrelevant for
+the *model* — the agency is the only channel that reaches it.
+
+### Restore is now a `[HarmonyFinalizer]`, not a postfix
+The agency entry is persistent campaign state that gets serialized into the save. A postfix doesn't
+run when the original throws, which would leave the player's agency permanently wearing one kerbal's
+suit colors. The finalizer returns `void`, so Harmony rethrows any in-flight exception unchanged.
+
+### Also fixed in the same pass
+- **`MainGuiController.LoadHuman()` NRE** (8 occurrences in the log, thrown out of the Next button's
+  `PointerUpEvent` handler). `Humans.Find(...)` returns null for a roster kerbal with no `Human`
+  record — a kerbal recruited this session (`OnKerbalAddedToRoster` deliberately stores an
+  id-only `Human`, leaving `SkinColor`/`HairColor` null until the next model build initializes them),
+  or a campaign saved against a different roster. Now renders the stock name and returns; the two
+  color controls null-check independently for the partially-initialized case.
+- **Latent `LoadedCampaign` NREs** in `Manager.OnGameStateChangedMessage` /
+  `OnKerbalAddedToRoster` — null until `Update()` has matched the session guid to a campaign, which
+  isn't guaranteed by the time either message arrives.
+
+### Second test pass — preset cycling compared presets by reference (2026-08-09)
+
+With the patches alive the log came back clean of NREs (132 × `Found human!` / `Kerbal humanized.`,
+no `Did NOT find human!`, no `Could not find the local player's agency entry`). One mod error was
+left, from the skin/hair cycling buttons:
+
+```
+[kerbalkind|HumanPresets] Error retrieving SkinColor property NormalAndTan : Unbleached Silk for kerbal ID 66722c74-…
+[kerbalkind|HumanPresets] Error retrieving HairColor property Kerbal : Dark Blue for kerbal ID 66722c74-…
+```
+
+`HumanPresets` located the current preset with `FindIndex(c => c == human.SkinColor)` — **reference
+equality**. A `Human` restored from `Campaigns.json` carries its own deserialized `SkinColor` /
+`HairColor` instance, never the one sitting in the preset list, so the lookup missed on every
+kerbal after a reload. It only worked at all in the session that created the human, where
+`GetRandomSkinColor` had handed back a list instance. `HairStyle` was unaffected (a `string`, so
+`==` compares by value), and `CultureNationPresets` was already matching nations by `Name`.
+
+Fixes:
+- Value equality (`Equals`/`GetHashCode`, keyed on `Type` + `Name`) on `SkinColor` and `HairColor`,
+  plus a `ToString()` so log lines read `NormalAndTan : Unbleached Silk`. **`Color` is deliberately
+  excluded from the key** so a human still resolves to its preset after a colour is retuned in the
+  preset JSON.
+- The six `Previous*`/`Next*` methods collapse into `StepSkinColor`/`StepHairColor`/`StepHairStyle`
+  over a shared `TryStep`, which uses `List<T>.IndexOf` (goes through `EqualityComparer<T>.Default`,
+  so it picks up the new equality).
+- The `index == -1` path is now consistent. It used to `return` in the three `Previous*` methods but
+  **fall through** in the three `Next*` ones, where `if (index < Count - 1)` was true and
+  `presets[++index]` silently snapped to element 0. Now both directions recover deliberately — to the
+  last preset going back, the first going forward — so a human holding a renamed or dropped preset
+  isn't left with a permanently dead button. Demoted from `LogError` to `LogWarning`: it's a
+  recoverable data mismatch, not a failure.
 
 ### Key behavioural port decisions
 - Base class `MonoBehaviourMod` (not the non-existent `KerbalMod`).

@@ -96,115 +96,89 @@ namespace Kerbalkind
             return null;
         }
 
-        public void PreviousSkinColor(Human human)
-        {
-            var index = SkinColors.FindIndex(c => c == human.SkinColor);
+        public void PreviousSkinColor(Human human) => StepSkinColor(human, -1);
+        public void NextSkinColor(Human human) => StepSkinColor(human, +1);
+        public void PreviousHairColor(Human human) => StepHairColor(human, -1);
+        public void NextHairColor(Human human) => StepHairColor(human, +1);
+        public void PreviousHairStyle(Human human) => StepHairStyle(human, -1);
+        public void NextHairStyle(Human human) => StepHairStyle(human, +1);
 
-            if (index == -1)
-            {
-                _logger.LogError($"Error retrieving SkinColor property {human.SkinColor?.Type ?? "n/a"} : {human.SkinColor?.Name ?? "n/a"} for kerbal ID {human.Id}.");
+        private void StepSkinColor(Human human, int step)
+        {
+            if (!TryStep(SkinColors, human.SkinColor, step, nameof(SkinColor), human, out var next))
                 return;
-            }
 
-            if (index > 0)
-            {
-                human.SkinColor = SkinColors[--index];
-                new SkinColorAttribute().ApplyAttribute(human.KerbalInfo, human.SkinColor.Color);
-                KerbalUtility.TakeKerbalPortrait(human.KerbalInfo);
-                Utility.SaveCampaigns();
-            }
+            human.SkinColor = next;
+            new SkinColorAttribute().ApplyAttribute(human.KerbalInfo, human.SkinColor.Color);
+            AfterPresetChanged(human);
         }
 
-        public void NextSkinColor(Human human)
+        private void StepHairColor(Human human, int step)
         {
-            var index = SkinColors.FindIndex(c => c == human.SkinColor);
-
-            if (index == -1)
-            {
-                _logger.LogError($"Error retrieving SkinColor property {human.SkinColor?.Type ?? "n/a"} : {human.SkinColor?.Name ?? "n/a"} for kerbal ID {human.Id}.");
-            }
-
-            if (index < SkinColors.Count - 1)
-            {
-                human.SkinColor = SkinColors[++index];
-                new SkinColorAttribute().ApplyAttribute(human.KerbalInfo, human.SkinColor.Color);
-                KerbalUtility.TakeKerbalPortrait(human.KerbalInfo);
-                Utility.SaveCampaigns();
-            }
-        }
-
-        public void PreviousHairColor(Human human)
-        {
-            var index = HairColors.FindIndex(c => c == human.HairColor);
-
-            if (index == -1)
-            {
-                _logger.LogError($"Error retrieving HairColor property {human.HairColor?.Type.ToString() ?? "n/a"} : {human.HairColor?.Name ?? "n/a"} for kerbal ID {human.Id}.");
+            if (!TryStep(HairColors, human.HairColor, step, nameof(HairColor), human, out var next))
                 return;
-            }
 
-            if (index > 0)
-            {
-                human.HairColor = HairColors[--index];
-                new HairColorAttribute().ApplyAttribute(human.KerbalInfo, human.HairColor.Color);
-                KerbalUtility.TakeKerbalPortrait(human.KerbalInfo);
-                Utility.SaveCampaigns();
-            }
+            human.HairColor = next;
+            new HairColorAttribute().ApplyAttribute(human.KerbalInfo, human.HairColor.Color);
+            AfterPresetChanged(human);
         }
 
-        public void NextHairColor(Human human)
+        private void StepHairStyle(Human human, int step)
         {
-            var index = HairColors.FindIndex(c => c == human.HairColor);
-
-            if (index == -1)
-            {
-                _logger.LogError($"Error retrieving HairColor property {human.HairColor?.Type.ToString() ?? "n/a"} : {human.HairColor?.Name ?? "n/a"} for kerbal ID {human.Id}.");
-            }
-
-            if (index < HairColors.Count - 1)
-            {
-                human.HairColor = HairColors[++index];
-                new HairColorAttribute().ApplyAttribute(human.KerbalInfo, human.HairColor.Color);
-                KerbalUtility.TakeKerbalPortrait(human.KerbalInfo);
-                Utility.SaveCampaigns();
-            }
-        }
-
-        public void PreviousHairStyle(Human human)
-        {
-            var index = HairStyles.FindIndex(c => c == human.HairStyle);
-
-            if (index == -1)
-            {
-                _logger.LogError($"Error retrieving HairStyle property {human.HairStyle ?? "n/a"} for kerbal ID {human.Id}.");
+            if (!TryStep(HairStyles, human.HairStyle, step, "HairStyle", human, out var next))
                 return;
-            }
 
-            if (index > 0)
-            {
-                human.HairStyle = HairStyles[--index];
-                new HairStyleAttribute().ApplyAttribute(human.KerbalInfo, human.HairStyle);
-                KerbalUtility.TakeKerbalPortrait(human.KerbalInfo);
-                Utility.SaveCampaigns();
-            }
+            human.HairStyle = next;
+            new HairStyleAttribute().ApplyAttribute(human.KerbalInfo, human.HairStyle);
+            AfterPresetChanged(human);
         }
 
-        public void NextHairStyle(Human human)
+        /// <summary>
+        /// Resolves the preset one <paramref name="step"/> away from the human's current one, or
+        /// false when there's nothing to move to.
+        /// </summary>
+        /// <remarks>
+        /// Uses <see cref="List{T}.IndexOf"/> rather than a <c>FindIndex(c =&gt; c == current)</c>
+        /// predicate: a Human restored from Campaigns.json holds a deserialized copy of the preset,
+        /// so reference equality missed every time and the buttons went dead after a reload. IndexOf
+        /// goes through EqualityComparer&lt;T&gt;.Default, which picks up the value equality defined
+        /// on SkinColor/HairColor.
+        /// </remarks>
+        private bool TryStep<T>(List<T> presets, T current, int step, string presetName, Human human, out T next)
         {
-            var index = HairStyles.FindIndex(c => c == human.HairStyle);
+            next = default;
 
+            if (presets == null || presets.Count == 0)
+            {
+                _logger.LogError($"No {presetName} presets are loaded; cannot change the {presetName} of kerbal ID {human.Id}.");
+                return false;
+            }
+
+            var index = presets.IndexOf(current);
+
+            // The human's stored preset isn't in the list at all - it was renamed or dropped from the
+            // preset JSON, or was never set (a kerbal recruited this session carries an id-only Human
+            // until its next 3D model build). Recover onto a valid preset in whichever direction the
+            // player pressed, rather than leaving the control permanently unresponsive.
             if (index == -1)
             {
-                _logger.LogError($"Error retrieving HairStyle property {human.HairStyle ?? "n/a"} for kerbal ID {human.Id}.");
+                _logger.LogWarning($"{presetName} '{current?.ToString() ?? "n/a"}' of kerbal ID {human.Id} is not a known preset; snapping to the {(step < 0 ? "last" : "first")} one.");
+                next = step < 0 ? presets[presets.Count - 1] : presets[0];
+                return true;
             }
 
-            if (index < HairStyles.Count - 1)
-            {
-                human.HairStyle = HairStyles[++index];
-                new HairStyleAttribute().ApplyAttribute(human.KerbalInfo, human.HairStyle);
-                KerbalUtility.TakeKerbalPortrait(human.KerbalInfo);
-                Utility.SaveCampaigns();
-            }
+            var target = index + step;
+            if (target < 0 || target >= presets.Count)
+                return false;
+
+            next = presets[target];
+            return true;
+        }
+
+        private static void AfterPresetChanged(Human human)
+        {
+            KerbalUtility.TakeKerbalPortrait(human.KerbalInfo);
+            Utility.SaveCampaigns();
         }
     }
 }

@@ -85,8 +85,10 @@ namespace Kerbalkind
             if (msg.PreviousState == GameState.KerbalSpaceCenter)
                 KscSceneController.Instance.ShowCultureSelect = false;
 
-            // Show Culture select window if we're in KSC scene and the campaign hasn't been initialized yet
-            if (msg.CurrentState == GameState.KerbalSpaceCenter && !LoadedCampaign.IsInitialized)
+            // Show Culture select window if we're in KSC scene and the campaign hasn't been initialized yet.
+            // LoadedCampaign is null until Update() has matched the session guid to a campaign, which
+            // hasn't necessarily happened by the time this state change arrives.
+            if (msg.CurrentState == GameState.KerbalSpaceCenter && LoadedCampaign is { IsInitialized: false })
                 KscSceneController.Instance.ShowCultureSelect = true;
         }
 
@@ -132,7 +134,8 @@ namespace Kerbalkind
 
         public void OnKerbalAddedToRoster(KerbalAddedToRoster message)
         {
-            if (!LoadedCampaign.IsInitialized)
+            // Null until Update() has matched the session guid to a campaign - see OnGameStateChangedMessage.
+            if (LoadedCampaign is not { IsInitialized: true })
                 return;
 
             var kerbal = message.Kerbal;

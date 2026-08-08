@@ -139,6 +139,19 @@ A `publicize.bat` (NStrip) exists to produce an all-public copy, but:
   large/binary noise — exclude them from searches. Real source lives under a mod's
   `Assets/<YourMod>/` folder.
 - KSP2 wraps Harmony as `0Harmony.dll`. Patch via `CreateHarmonyAndPatchAll()`.
+- **A Harmony patch class MUST carry a class-level `[HarmonyPatch]`** — method-level attributes
+  alone are silently ignored. `CreateHarmonyAndPatchAll()` is `PatchAll(GetType().Assembly)`, and
+  `PatchClassProcessor`'s *constructor* bails out when the type itself has no Harmony attribute, so
+  `Patch()` returns before the method attributes are ever enumerated. **Nothing is logged, nothing
+  fails to compile** — the patches just never run. The legacy SpaceWarp 1.x idiom
+  `Harmony.CreateAndPatchAll(typeof(Patches))` tolerated an unannotated class, and that overload no
+  longer exists in the shipped Harmony, so this bites every ported mod. A bare `[HarmonyPatch]` with
+  no arguments is the right fix (the bulk-patch path needs `[HarmonyPatchAll]`/`[HarmonyTargetMethods]`,
+  so it won't be triggered by accident). Symptom to recognise: the mod loads, the UI works, but
+  nothing the patches were supposed to do happens — and the patch class's own logger prints nothing.
+- **Prefer `[HarmonyFinalizer]` over `[HarmonyPostfix]` when a prefix mutated persistent game state.**
+  A postfix is skipped when the original method throws; a finalizer isn't. Returning `void` leaves
+  any in-flight exception untouched for Harmony to rethrow.
 - **UITK windows are `PanelRenderer`, not `UIDocument`** (Unity 6.5 / UitkForKsp2 26w32b).
   `Window.Create` returns a `PanelRenderer` and no `UIDocument` is ever added to the window
   GameObject, so `GetComponent<UIDocument>()` still *compiles* and silently returns null. Type

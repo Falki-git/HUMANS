@@ -286,11 +286,26 @@ namespace Kerbalkind
 
         private void LoadHuman()
         {
-            _kerbal = Utility.AllKerbals?.ElementAt(_selectedKerbalId) ?? null;
+            _kerbal = Utility.AllKerbals?.ElementAtOrDefault(_selectedKerbalId);
 
             if (_kerbal == null) return;
 
-            _human = Manager.Instance.LoadedCampaign.Humans.Find(h => h.Id == _kerbal.Id);
+            _human = Manager.Instance.LoadedCampaign?.Humans.Find(h => h.Id == _kerbal.Id);
+
+            // A roster kerbal doesn't necessarily have a Human record: one recruited this session
+            // only gets its attributes filled in the next time the game builds its 3D model (see
+            // Patches), and a campaign saved against a different roster can have humans that no
+            // longer match anyone. Every line below dereferences _human, so paging onto such a
+            // kerbal used to throw an NRE out of the Next/Prev handler.
+            if (_human == null)
+            {
+                _logger.LogWarning($"No Human record for roster kerbal {_kerbal.NameKey}; showing its stock name only.");
+
+                Fullname.text = _kerbal.Attributes.GetFullName();
+                Nation.text = string.Empty;
+                Biography.text = string.Empty;
+                return;
+            }
 
             // Left column
             Fullname.text = _human.FirstName + " " + _human.Surname;
@@ -309,8 +324,10 @@ namespace Kerbalkind
             _firstName.SetValueWithoutNotify(_human.FirstName);
             _lastName.SetValueWithoutNotify(_human.Surname);
             _nationControl.UpdateDisplayValues(_human.Nationality);
-            _skinColorControl.UpdateDisplayValues($"{_human.SkinColor.Type}\n{_human.SkinColor.Name}");
-            _hairColorControl.UpdateDisplayValues($"{_human.HairColor.Type}\n{_human.HairColor.Name}");
+            // Null until the record is initialized - a Human created from KerbalAddedToRoster carries
+            // an id and nothing else until the kerbal's next 3D model build fills it in.
+            _skinColorControl.UpdateDisplayValues(_human.SkinColor == null ? string.Empty : $"{_human.SkinColor.Type}\n{_human.SkinColor.Name}");
+            _hairColorControl.UpdateDisplayValues(_human.HairColor == null ? string.Empty : $"{_human.HairColor.Type}\n{_human.HairColor.Name}");
             _hairStyleControl.UpdateDisplayValues($"{_human.HairStyle}");
             _suitBaseColor.UpdateDisplayValues(_human.TeamColor1);
             _suitAccentColor.UpdateDisplayValues(_human.TeamColor2);
