@@ -1,4 +1,4 @@
-# Hue Utility for Mimicking Authentic Natural Skin - A KSP2 plugin
-### ~ H.U.M.A.N.S. ~
+# KSP2 Redux Mod Template
 
-![humans_banner](https://i.imgur.com/IFF3ZAd.png)
+## Setup
+To set up a project, follow the [modding documentation](https://modding.ksp2redux.org).
