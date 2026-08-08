@@ -18,7 +18,7 @@ MonoBehaviour:
   description: 'Kerbal identity and appearance overhaul (formerly H.U.M.A.N.S.):
     nationalities, real names, skin tones, hair and custom suit colours per campaign.'
   version: 1.2.0
-  versionCheck: 
+  versionCheck: TODO
   minKsp2Version: 0.2.9.0
   maxKsp2Version: '*'
   source: https://github.com/Falki-git/HUMANS

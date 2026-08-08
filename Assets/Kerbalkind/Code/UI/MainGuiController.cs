@@ -106,6 +106,10 @@ namespace Kerbalkind
 
         public void OnDisable()
         {
+            // Whatever the player was dragging or typing when they closed the window still has to
+            // land, rather than waiting on a settle timer that may never get another frame here.
+            DeferredKerbalUpdate.FlushNow();
+
             // The PanelRenderer outlives this component, so a reload callback left registered would
             // re-run the wiring against a disabled controller.
             if (MainGui != null)
@@ -351,16 +355,21 @@ namespace Kerbalkind
             }
         }
 
+        // Deliberately not LoadHuman() - these fire on every tick of a slider drag, and LoadHuman
+        // re-reads the roster and pushes stored values back into every control, including
+        // SetValueWithoutNotify on the very slider being dragged. Only the colour swatch has to
+        // follow the drag; the sliders already hold the value the player is dragging, and the
+        // portrait catches up once the change settles (see DeferredKerbalUpdate).
         private void OnSuitBaseColorChanged(Color32 newColor)
         {
             _human.ChangeSuitBaseColor(newColor);
-            LoadHuman();
+            _suitBaseColor.ColorValue = newColor;
         }
 
         private void OnSuitAccentColorChanged(Color32 newColor)
         {
             _human.ChangeSuitAccentColor(newColor);
-            LoadHuman();
+            _suitAccentColor.ColorValue = newColor;
         }
 
         public void Update()

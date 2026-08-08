@@ -448,6 +448,41 @@ Fixes:
   isn't left with a permanently dead button. Demoted from `LogError` to `LogWarning`: it's a
   recoverable data mismatch, not a failure.
 
+### Slider drags: coalescing portrait retakes and saves (`DeferredKerbalUpdate`)
+
+The suit-colour RGB sliders notify on every tick, and each tick ran a portrait retake **and** a full
+`Campaigns.json` write. One drag produced ~100 of each (151 × `Campaigns saved.` in a single test
+session). Both are much heavier than they look:
+
+- `KerbalPhotoBooth.TakeKerbalPortrait` makes the booth rebuild the kerbal's `Kerbal3DModel`, which
+  runs the mod's own prefix (~26 attribute writes + the agency colour swap) and then renders.
+- `Utility.SaveCampaigns` serializes every campaign and does a synchronous ~30 KB `File.WriteAllText`.
+
+`Utilities/DeferredKerbalUpdate.cs` sits in front of both, ticked from `KerbalkindPlugin.Update()`:
+
+- **Portrait is throttled** (max one per 0.25 s), not debounced — a slow continuous drag should still
+  show the suit recolouring rather than freezing until the player lets go. The zero-initialised
+  `_lastPortraitTime` gives a free leading-edge retake on the first change.
+- **Save is debounced** — written once, 0.35 s after changes stop. Only the value the player settles
+  on is worth persisting.
+- `Request(kerbal)` flushes first if a *different* kerbal was pending, so paging away mid-drag can't
+  strand a stale portrait. `RequestSave()` (= `Request(null)`) is the save-only path.
+- `FlushNow()` from `MainGuiController.OnDisable` — closing the window must not depend on a settle
+  timer that might not get another frame.
+- `Commit` skips the portrait when `Utility.Roster` is null (session torn down) but still saves.
+
+Two other per-tick costs went with it:
+
+- **`Human.Rename` deferred its save too.** The name `TextField`s notify per keystroke, so typing a
+  name was a ~30 KB write per character. (Rename doesn't retake the portrait — unchanged.)
+- **The slider handlers no longer call `LoadHuman()`.** It re-reads the roster and pushes stored
+  values back into *every* control — including `SetValueWithoutNotify` on the slider currently being
+  dragged. Only the swatch needs to track the drag, so they set `ColorChangeControl.ColorValue`
+  directly.
+
+The `Previous*`/`Next*` preset buttons still commit inline: one click, and the change should show
+immediately.
+
 ### Key behavioural port decisions
 - Base class `MonoBehaviourMod` (not the non-existent `KerbalMod`).
 - Suit-color swap uses public `AgencyEntry.SetColorBase/SetColorAccent` instead of the legacy

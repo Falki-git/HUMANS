@@ -253,23 +253,30 @@ namespace Kerbalkind
 
             KerbalUtility.SetFullName(KerbalInfo, $"{FirstName} {Surname}");
 
-            Utility.SaveCampaigns();
+            // Deferred: the name TextFields notify on every keystroke, so an inline save meant a
+            // ~30 KB write per character typed.
+            DeferredKerbalUpdate.RequestSave();
         }
 
+        // The portrait retake and the Campaigns.json write are deferred rather than done inline:
+        // these two run on every tick of an RGB slider drag, and both are expensive. See
+        // DeferredKerbalUpdate.
         public void ChangeSuitBaseColor(Color32 newColor)
         {
+            var kerbal = KerbalInfo;
+
             TeamColor1 = newColor;
-            new TeamColor1Attribute().ApplyAttribute(KerbalInfo, TeamColor1);
-            Utility.SaveCampaigns();
-            KerbalUtility.TakeKerbalPortrait(KerbalInfo);
+            new TeamColor1Attribute().ApplyAttribute(kerbal, TeamColor1);
+            DeferredKerbalUpdate.Request(kerbal);
         }
 
         public void ChangeSuitAccentColor(Color32 newColor)
         {
+            var kerbal = KerbalInfo;
+
             TeamColor2 = newColor;
-            new TeamColor2Attribute().ApplyAttribute(KerbalInfo, TeamColor2);
-            Utility.SaveCampaigns();
-            KerbalUtility.TakeKerbalPortrait(KerbalInfo);
+            new TeamColor2Attribute().ApplyAttribute(kerbal, TeamColor2);
+            DeferredKerbalUpdate.Request(kerbal);
         }
     }
 }

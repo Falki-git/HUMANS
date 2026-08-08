@@ -44,6 +44,9 @@ namespace Kerbalkind
             }
 
             Manager.Instance.Update();
+
+            // Drives the portrait/save coalescing the colour sliders rely on.
+            DeferredKerbalUpdate.Tick();
         }
     }
 }
