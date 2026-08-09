@@ -24,13 +24,8 @@ namespace Kerbalkind
         public Label Fullname { get; set; }
         public Label Nation { get; set; }
 
-        public Button Tab1_Button { get; set; }
         public Button Tab2_Button { get; set; }
-        public Button Tab3_Button { get; set; }
-        public VisualElement Tab1_Contents { get; set; }
         public VisualElement Tab2_Contents { get; set; }
-        public VisualElement Tab3_Contents { get; set; }
-        public Label Biography { get; set; }
 
         public Button CloseButton { get; set; }
 
@@ -40,10 +35,17 @@ namespace Kerbalkind
 
         private TextField _firstName;
         private TextField _lastName;
+        private ScrollView _customizeControls;
         private ListPresetControl _nationControl;
+        private ListPresetControl _headControl;
         private ListPresetControl _skinColorControl;
-        private ListPresetControl _hairColorControl;
+        private ListPresetControl _eyesControl;
         private ListPresetControl _hairStyleControl;
+        private ListPresetControl _hairColorControl;
+        private ListPresetControl _facialHairControl;
+        private ListPresetControl _faceDetailControl;
+        private ListPresetControl _faceDecorationControl;
+        private ListPresetControl _helmetControl;
 
         private ColorChangeControl _suitBaseColor;
         private ColorChangeControl _suitAccentColor;
@@ -150,23 +152,17 @@ namespace Kerbalkind
             Fullname = Root.Q<Label>("fullname");
             Nation = Root.Q<Label>("nation");
 
-            // Tabs
-            Tab1_Button = Root.Q<Button>("tab-1__button");
-            Tab1_Button.RegisterCallback<PointerUpEvent>(OnTab1Clicked);
-            Tab1_Button.AddToClassList("button-tab--clicked");
+            // Customize is the only tab left - the General tab held nothing but the biography text
+            // and the Presets tab was never implemented - so it carries no click handler and stays
+            // in the selected state.
             Tab2_Button = Root.Q<Button>("tab-2__button");
-            Tab2_Button.RegisterCallback<PointerUpEvent>(OnTab2Clicked);
-            Tab2_Button.AddToClassList("button-tab--notclicked");
-            Tab3_Button = Root.Q<Button>("tab-3__button");
-            Tab3_Button.RegisterCallback<PointerUpEvent>(OnTab3Clicked);
-            Tab3_Button.AddToClassList("button-tab--notclicked");
+            Tab2_Button.AddToClassList("button-tab--clicked");
+            Tab2_Button.RemoveFromClassList("button-tab--notclicked");
 
             CloseButton = Root.Q<Button>("close-button");
             CloseButton.RegisterCallback<ClickEvent>(OnCloseButton);
 
-            InitializeTab1();
             InitializeTab2();
-            InitializeTab3();
 
             LoadHuman();
 
@@ -174,18 +170,10 @@ namespace Kerbalkind
             _isWired = true;
         }
 
-        public void InitializeTab1()
-        {
-            Tab1_Contents = Root.Q<VisualElement>("tab-1__contents");
-            Tab1_Contents.style.display = DisplayStyle.Flex;
-
-            Biography = Tab1_Contents.Q<Label>("biography");
-        }
-
         public void InitializeTab2()
         {
             Tab2_Contents = Root.Q<VisualElement>("tab-2__contents");
-            Tab2_Contents.style.display = DisplayStyle.None;
+            Tab2_Contents.style.display = DisplayStyle.Flex;
 
             // The controls below are appended, not authored in the UXML, so a build that re-runs over
             // a visual tree we already populated would stack a second set on top of the first. Drop
@@ -202,21 +190,57 @@ namespace Kerbalkind
             _lastName = Tab2_Contents.Q<TextField>("cust__surname");
             _lastName.RegisterValueChangedCallback(evt => { _human.Rename(_firstName.value, evt.newValue); LoadHuman(); });
 
+            // There are more rows than fit the window, so they live in a ScrollView rather than
+            // directly under the tab. The UXML ships in the mod's asset bundle, so a build made
+            // before this element was authored still resolves - fall back to the tab itself rather
+            // than dropping every control, and say why the tab won't scroll.
+            _customizeControls = Tab2_Contents.Q<ScrollView>("cust__controls");
+            if (_customizeControls == null)
+                _logger.LogWarning("No \"cust__controls\" ScrollView in the loaded kerbalkind.uxml - rebuild the mod's asset bundle. Adding the customize controls straight to the tab; the ones past the bottom of the window will not be reachable.");
+
             _nationControl = new ListPresetControl("nation__control", "Nation");
             _nationControl.PrevButton.clicked += () => { CultureNationPresets.Instance.PreviousNation(_human); LoadHuman(); };
             _nationControl.NextButton.clicked += () => { CultureNationPresets.Instance.NextNation(_human); LoadHuman(); };
+
+            // Deliberately no Body control - see Human.SanitizeBody. A roster kerbal's model is
+            // built with KERBALATTRIBUTES_EVA, which can only host BODY_SPACESUIT_01; anything else
+            // NREs inside the game's own model build.
+
+            _headControl = new ListPresetControl("head__control", "Head");
+            _headControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousHead(_human); LoadHuman(); };
+            _headControl.NextButton.clicked += () => { HumanPresets.Instance.NextHead(_human); LoadHuman(); };
 
             _skinColorControl = new ListPresetControl("skin-color__control", "Skin color");
             _skinColorControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousSkinColor(_human); LoadHuman(); };
             _skinColorControl.NextButton.clicked += () => { HumanPresets.Instance.NextSkinColor(_human); LoadHuman(); };
 
-            _hairColorControl = new ListPresetControl("hair-color__control", "Hair color");
-            _hairColorControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousHairColor(_human); LoadHuman(); };
-            _hairColorControl.NextButton.clicked += () => { HumanPresets.Instance.NextHairColor(_human); LoadHuman(); };
+            _eyesControl = new ListPresetControl("eyes__control", "Eyes");
+            _eyesControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousEyes(_human); LoadHuman(); };
+            _eyesControl.NextButton.clicked += () => { HumanPresets.Instance.NextEyes(_human); LoadHuman(); };
 
             _hairStyleControl = new ListPresetControl("hair-style__control", "Hair style");
             _hairStyleControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousHairStyle(_human); LoadHuman(); };
             _hairStyleControl.NextButton.clicked += () => { HumanPresets.Instance.NextHairStyle(_human); LoadHuman(); };
+
+            _hairColorControl = new ListPresetControl("hair-color__control", "Hair color");
+            _hairColorControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousHairColor(_human); LoadHuman(); };
+            _hairColorControl.NextButton.clicked += () => { HumanPresets.Instance.NextHairColor(_human); LoadHuman(); };
+
+            _facialHairControl = new ListPresetControl("facial-hair__control", "Facial hair");
+            _facialHairControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousFacialHair(_human); LoadHuman(); };
+            _facialHairControl.NextButton.clicked += () => { HumanPresets.Instance.NextFacialHair(_human); LoadHuman(); };
+
+            _faceDetailControl = new ListPresetControl("face-detail__control", "Face detail");
+            _faceDetailControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousFaceDetail(_human); LoadHuman(); };
+            _faceDetailControl.NextButton.clicked += () => { HumanPresets.Instance.NextFaceDetail(_human); LoadHuman(); };
+
+            _faceDecorationControl = new ListPresetControl("face-decoration__control", "Glasses");
+            _faceDecorationControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousFaceDecoration(_human); LoadHuman(); };
+            _faceDecorationControl.NextButton.clicked += () => { HumanPresets.Instance.NextFaceDecoration(_human); LoadHuman(); };
+
+            _helmetControl = new ListPresetControl("helmet__control", "Helmet");
+            _helmetControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousHelmet(_human); LoadHuman(); };
+            _helmetControl.NextButton.clicked += () => { HumanPresets.Instance.NextHelmet(_human); LoadHuman(); };
 
             _suitBaseColor = new ColorChangeControl("Suit Color A");
             _suitBaseColor.RedSlider.RegisterValueChangedCallback(evt => OnSuitBaseColorChanged(new Color32((byte)evt.newValue, (byte)_suitBaseColor.GreenValue, (byte)_suitBaseColor.BlueValue, 255)));
@@ -228,64 +252,20 @@ namespace Kerbalkind
             _suitAccentColor.GreenSlider.RegisterValueChangedCallback(evt => OnSuitAccentColorChanged(new Color32((byte)_suitAccentColor.RedValue, (byte)evt.newValue, (byte)_suitAccentColor.BlueValue, 255)));
             _suitAccentColor.BlueSlider.RegisterValueChangedCallback(evt => OnSuitAccentColorChanged(new Color32((byte)_suitAccentColor.RedValue, (byte)_suitAccentColor.GreenValue, (byte)evt.newValue, 255)));
 
-            Tab2_Contents.Add(_nationControl);
-            Tab2_Contents.Add(_skinColorControl);
-            Tab2_Contents.Add(_hairColorControl);
-            Tab2_Contents.Add(_hairStyleControl);
-            Tab2_Contents.Add(_suitBaseColor);
-            Tab2_Contents.Add(_suitAccentColor);
-        }
-
-        public void InitializeTab3()
-        {
-            Tab3_Contents = Root.Q<VisualElement>("tab-3__contents");
-            Tab3_Contents.style.display = DisplayStyle.None;
-
-            // Authored empty in the UXML, so everything in here is ours to replace - see InitializeTab2.
-            Tab3_Contents.Clear();
-            Tab3_Contents.Add(new Label { text = "<under construction>" });
-        }
-
-        private void OnTab1Clicked(PointerUpEvent evt)
-        {
-            Tab1_Contents.style.display = DisplayStyle.Flex;
-            Tab2_Contents.style.display = DisplayStyle.None;
-            Tab3_Contents.style.display = DisplayStyle.None;
-
-            Tab1_Button.AddToClassList("button-tab--clicked");
-            Tab1_Button.RemoveFromClassList("button-tab--notclicked");
-            Tab2_Button.AddToClassList("button-tab--notclicked");
-            Tab2_Button.RemoveFromClassList("button-tab--clicked");
-            Tab3_Button.AddToClassList("button-tab--notclicked");
-            Tab3_Button.RemoveFromClassList("button-tab--clicked");
-        }
-
-        private void OnTab2Clicked(PointerUpEvent evt)
-        {
-            Tab1_Contents.style.display = DisplayStyle.None;
-            Tab2_Contents.style.display = DisplayStyle.Flex;
-            Tab3_Contents.style.display = DisplayStyle.None;
-
-            Tab1_Button.AddToClassList("button-tab--notclicked");
-            Tab1_Button.RemoveFromClassList("button-tab--clicked");
-            Tab2_Button.AddToClassList("button-tab--clicked");
-            Tab2_Button.RemoveFromClassList("button-tab--notclicked");
-            Tab3_Button.AddToClassList("button-tab--notclicked");
-            Tab3_Button.RemoveFromClassList("button-tab--clicked");
-        }
-
-        private void OnTab3Clicked(PointerUpEvent evt)
-        {
-            Tab1_Contents.style.display = DisplayStyle.None;
-            Tab2_Contents.style.display = DisplayStyle.None;
-            Tab3_Contents.style.display = DisplayStyle.Flex;
-
-            Tab1_Button.AddToClassList("button-tab--notclicked");
-            Tab1_Button.RemoveFromClassList("button-tab--clicked");
-            Tab2_Button.AddToClassList("button-tab--notclicked");
-            Tab2_Button.RemoveFromClassList("button-tab--clicked");
-            Tab3_Button.AddToClassList("button-tab--clicked");
-            Tab3_Button.RemoveFromClassList("button-tab--notclicked");
+            // Ordered head-downwards, so a change and the row that made it stay near each other.
+            var container = (VisualElement)_customizeControls ?? Tab2_Contents;
+            container.Add(_nationControl);
+            container.Add(_headControl);
+            container.Add(_skinColorControl);
+            container.Add(_eyesControl);
+            container.Add(_hairStyleControl);
+            container.Add(_hairColorControl);
+            container.Add(_facialHairControl);
+            container.Add(_faceDetailControl);
+            container.Add(_faceDecorationControl);
+            container.Add(_helmetControl);
+            container.Add(_suitBaseColor);
+            container.Add(_suitAccentColor);
         }
 
         private void LoadHuman()
@@ -307,7 +287,6 @@ namespace Kerbalkind
 
                 Fullname.text = _kerbal.Attributes.GetFullName();
                 Nation.text = string.Empty;
-                Biography.text = string.Empty;
                 return;
             }
 
@@ -321,20 +300,59 @@ namespace Kerbalkind
                 Flag.style.backgroundImage = _human.Nation.Flag;
             }
 
-            // Tab1
-            Biography.text = _human.Biography;
-
             // Tab2
             _firstName.SetValueWithoutNotify(_human.FirstName);
             _lastName.SetValueWithoutNotify(_human.Surname);
             _nationControl.UpdateDisplayValues(_human.Nationality);
             // Null until the record is initialized - a Human created from KerbalAddedToRoster carries
             // an id and nothing else until the kerbal's next 3D model build fills it in.
-            _skinColorControl.UpdateDisplayValues(_human.SkinColor == null ? string.Empty : $"{_human.SkinColor.Type}\n{_human.SkinColor.Name}");
-            _hairColorControl.UpdateDisplayValues(_human.HairColor == null ? string.Empty : $"{_human.HairColor.Type}\n{_human.HairColor.Name}");
-            _hairStyleControl.UpdateDisplayValues($"{_human.HairStyle}");
+            _headControl.UpdateDisplayValues(Prettify(_human.Head?.Name));
+            _skinColorControl.UpdateDisplayValues(_human.SkinColor == null ? string.Empty : $"{_human.SkinColor.Type} - {_human.SkinColor.Name}");
+            _eyesControl.UpdateDisplayValues(Prettify(_human.Eyes));
+            _hairStyleControl.UpdateDisplayValues(Prettify(_human.HairStyle));
+            _hairColorControl.UpdateDisplayValues(_human.HairColor == null ? string.Empty : $"{_human.HairColor.Type} - {_human.HairColor.Name}");
+            _facialHairControl.UpdateDisplayValues(Prettify(_human.FacialHair));
+            _faceDetailControl.UpdateDisplayValues(Prettify(_human.FaceDetail));
+            _faceDecorationControl.UpdateDisplayValues(Prettify(_human.FaceDecoration));
+            _helmetControl.UpdateDisplayValues(Prettify(_human.Helmet));
             _suitBaseColor.UpdateDisplayValues(_human.TeamColor1);
             _suitAccentColor.UpdateDisplayValues(_human.TeamColor2);
+        }
+
+        // The category prefix every asset key in a given list shares, plus the texture-suffix the
+        // face detail keys carry. Stripping them is what makes a name fit the value label - the raw
+        // key can be as long as KERBAL_HEAD_FACEDETAILS_FRECKLES_01_COOL_D.
+        private static readonly string[] DisplayPrefixes =
+        {
+            "KERBAL_HEAD_FACEDETAILS_", "DECO_FACE_", "FACIALHAIR_", "BODY_", "HEAD_", "EYES_", "HAIR_", "HELM_", "HAT_"
+        };
+
+        /// <summary>
+        /// Turns a preset's addressable key into something that reads as a label. Purely cosmetic -
+        /// the value stored on the Human is always the full key.
+        /// </summary>
+        private static string Prettify(string presetName)
+        {
+            if (string.IsNullOrEmpty(presetName))
+                return string.Empty;
+
+            if (Human.IsNone(presetName))
+                return "None";
+
+            foreach (var prefix in DisplayPrefixes)
+            {
+                if (presetName.StartsWith(prefix))
+                {
+                    presetName = presetName.Substring(prefix.Length);
+                    break;
+                }
+            }
+
+            // "_D" marks the diffuse map on the face detail textures; it says nothing to the player.
+            if (presetName.EndsWith("_D"))
+                presetName = presetName.Substring(0, presetName.Length - 2);
+
+            return presetName.Replace('_', ' ');
         }
 
         private void OnPrevClicked(PointerUpEvent evt)

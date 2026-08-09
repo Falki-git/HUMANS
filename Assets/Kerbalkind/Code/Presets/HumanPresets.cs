@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -32,7 +33,7 @@ namespace Kerbalkind
         public List<int> VoiceSelection;
         public List<string> Bodies;
         public List<Head> Heads;
-        public List<string> FacePaints;
+        public List<string> FaceDetails;
 
         private static readonly ReduxLib.Logging.ILogger _logger = ReduxLib.ReduxLib.GetLogger($"kerbalkind|{nameof(HumanPresets)}");
         private readonly string _baseDataPath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "data");
@@ -45,7 +46,7 @@ namespace Kerbalkind
         private string _facialHairPath => Path.Combine(_baseDataPath, "facial_hair_presets.json");
         private string _bodiesPath => Path.Combine(_baseDataPath, "body_presets.json");
         private string _headsPath => Path.Combine(_baseDataPath, "head_presets.json");
-        private string _facePaintsPath => Path.Combine(_baseDataPath, "face_paint_presets.json");
+        private string _faceDetailsPath => Path.Combine(_baseDataPath, "face_detail_presets.json");
 
         public void Initialize()
         {
@@ -59,7 +60,7 @@ namespace Kerbalkind
             VoiceSelection = new() { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
             Bodies = Utility.LoadPresets<List<string>>(_bodiesPath);
             Heads = Utility.LoadPresets<List<Head>>(_headsPath);
-            FacePaints = Utility.LoadPresets<List<string>>(_facePaintsPath);
+            FaceDetails = Utility.LoadPresets<List<string>>(_faceDetailsPath);
         }
 
         public SkinColor GetRandomSkinColor(string skinType)
@@ -102,34 +103,69 @@ namespace Kerbalkind
         public void NextHairColor(Human human) => StepHairColor(human, +1);
         public void PreviousHairStyle(Human human) => StepHairStyle(human, -1);
         public void NextHairStyle(Human human) => StepHairStyle(human, +1);
+        public void PreviousHead(Human human) => StepHead(human, -1);
+        public void NextHead(Human human) => StepHead(human, +1);
+        public void PreviousEyes(Human human) => StepEyes(human, -1);
+        public void NextEyes(Human human) => StepEyes(human, +1);
+        public void PreviousFacialHair(Human human) => StepFacialHair(human, -1);
+        public void NextFacialHair(Human human) => StepFacialHair(human, +1);
+        public void PreviousFaceDecoration(Human human) => StepFaceDecoration(human, -1);
+        public void NextFaceDecoration(Human human) => StepFaceDecoration(human, +1);
+        public void PreviousFaceDetail(Human human) => StepFaceDetail(human, -1);
+        public void NextFaceDetail(Human human) => StepFaceDetail(human, +1);
+        public void PreviousHelmet(Human human) => StepHelmet(human, -1);
+        public void NextHelmet(Human human) => StepHelmet(human, +1);
 
-        private void StepSkinColor(Human human, int step)
+        private void StepSkinColor(Human human, int step) =>
+            Step(SkinColors, human.SkinColor, step, nameof(SkinColor), human,
+                next => { human.SkinColor = next; new SkinColorAttribute().ApplyAttribute(human.KerbalInfo, next.Color); });
+
+        private void StepHairColor(Human human, int step) =>
+            Step(HairColors, human.HairColor, step, nameof(HairColor), human,
+                next => { human.HairColor = next; new HairColorAttribute().ApplyAttribute(human.KerbalInfo, next.Color); });
+
+        private void StepHairStyle(Human human, int step) =>
+            Step(HairStyles, Human.OrNone(human.HairStyle), step, "HairStyle", human,
+                next => { human.HairStyle = next; new HairStyleAttribute().ApplyAttribute(human.KerbalInfo, next); });
+
+        // No body cycler: KERBALATTRIBUTES_EVA can only host BODY_SPACESUIT_01, so Bodies has a
+        // single entry and exists to bound Human.SanitizeBody rather than to be cycled through.
+
+        private void StepHead(Human human, int step) =>
+            Step(Heads, human.Head, step, nameof(Head), human,
+                next => { human.Head = next; new HeadAttribute().ApplyAttribute(human.KerbalInfo, next.Name); });
+
+        private void StepEyes(Human human, int step) =>
+            Step(Eyes, human.Eyes, step, "Eyes", human,
+                next => { human.Eyes = next; new EyesAttribute().ApplyAttribute(human.KerbalInfo, next); });
+
+        private void StepFacialHair(Human human, int step) =>
+            Step(FacialHairs, Human.OrNone(human.FacialHair), step, "FacialHair", human,
+                next => { human.FacialHair = next; new FacialHairAttribute().ApplyAttribute(human.KerbalInfo, next); });
+
+        private void StepFaceDecoration(Human human, int step) =>
+            Step(FaceDecorations, Human.OrNone(human.FaceDecoration), step, "FaceDecoration", human,
+                next => { human.FaceDecoration = next; new FaceDecorationAttribute().ApplyAttribute(human.KerbalInfo, next); });
+
+        private void StepFaceDetail(Human human, int step) =>
+            Step(FaceDetails, Human.OrNone(human.FaceDetail), step, "FaceDetail", human,
+                next => { human.FaceDetail = next; new FaceDetailAttribute().ApplyAttribute(human.KerbalInfo, next); });
+
+        private void StepHelmet(Human human, int step) =>
+            Step(Helmets, Human.OrNone(human.Helmet), step, "Helmet", human,
+                next => { human.Helmet = next; new HelmetAttribute().ApplyAttribute(human.KerbalInfo, next); });
+
+        /// <summary>
+        /// Moves <paramref name="human"/> one <paramref name="step"/> along <paramref name="presets"/>
+        /// and, if that lands somewhere, hands the new preset to <paramref name="apply"/> - which
+        /// stores it on the Human and writes the matching attribute onto the kerbal.
+        /// </summary>
+        private void Step<T>(List<T> presets, T current, int step, string presetName, Human human, Action<T> apply)
         {
-            if (!TryStep(SkinColors, human.SkinColor, step, nameof(SkinColor), human, out var next))
+            if (!TryStep(presets, current, step, presetName, human, out var next))
                 return;
 
-            human.SkinColor = next;
-            new SkinColorAttribute().ApplyAttribute(human.KerbalInfo, human.SkinColor.Color);
-            AfterPresetChanged(human);
-        }
-
-        private void StepHairColor(Human human, int step)
-        {
-            if (!TryStep(HairColors, human.HairColor, step, nameof(HairColor), human, out var next))
-                return;
-
-            human.HairColor = next;
-            new HairColorAttribute().ApplyAttribute(human.KerbalInfo, human.HairColor.Color);
-            AfterPresetChanged(human);
-        }
-
-        private void StepHairStyle(Human human, int step)
-        {
-            if (!TryStep(HairStyles, human.HairStyle, step, "HairStyle", human, out var next))
-                return;
-
-            human.HairStyle = next;
-            new HairStyleAttribute().ApplyAttribute(human.KerbalInfo, human.HairStyle);
+            apply(next);
             AfterPresetChanged(human);
         }
 
