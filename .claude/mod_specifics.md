@@ -340,9 +340,12 @@ Reference mods for the same migration: `OrbitalSurveyRedux`, `SASExtendedRedux`.
   dropped during the port).
 
 ### Still open after this pass
-- **Cosmetic:** `MainGuiController.InitializeTab2` names the hair-colour control
-  `"skin-color__control"` (copy-paste from the line above). Inert today — no USS rule or `Q<>`
-  lookup uses those names — but wrong.
+- ~~**Cosmetic:** `MainGuiController.InitializeTab2` names the hair-colour control
+  `"skin-color__control"` (copy-paste from the line above).~~ **Fixed 2026-08-09** — now
+  `"hair-color__control"`. It was inherited, not introduced by the port: the same pair of lines is
+  in the legacy tree at `ed5b5acc:src/HUMANS/UI/MainGuiController.cs:116,120`. Inert while it
+  lasted — those four control names appear only at their construction sites, with no `Q<>` lookup
+  and no USS `#id` rule anywhere in the mod.
 - **Log noise, not fixed:** `swinfo.asset` leaves `versionCheck` empty, which emits
   `"version_check": ""` and makes SpaceWarp2.VersionChecking log `Unable to check version for
   Kerbalkind due to error Malformed URL`. Harmless. Likewise `Copied/localizations/` is empty, so
@@ -372,7 +375,7 @@ compile time.
 **Fix:** `[HarmonyPatch]` on the class. A bare, argument-less one is safe — the bulk-patch path in
 `GetBulkMethods()` only triggers on `[HarmonyPatchAll]` or `[HarmonyTargetMethods]`.
 
-### Why that single omission produced both symptoms
+### Why that single omission produced every reported symptom
 - **"Changes don't persist through sessions."** `KSP.Game.SerializedKerbalAttributes` — the only
   thing the game writes to the save for a kerbal — holds just `CustomNameKey`, `FirstName`,
   `Surname`. Every appearance attribute (skin, hair, eyes, body, team colors, biography) is
@@ -382,6 +385,13 @@ compile time.
   verified 15 humans with correct names and colors on disk.)
 - **"Different colored suits don't apply at all."** The agency color-swap trick lives entirely
   inside the same dead prefix.
+- **The long-standing flight-scene bug — "kerbals don't carry their attributes into flight"**, the
+  one this whole port was originally scoped *around* rather than at. Same cause, and in hindsight
+  obviously so: the flight scene builds its IVA/EVA kerbals through the very same
+  `Kerbal3DModel.BuildCharacterFromLoadedAttributes`, so with the prefix dead the game rebuilt them
+  from stock attributes. **Confirmed fixed in-game 2026-08-09.** Worth remembering as a lesson: it
+  had been treated as a separate behavioural mystery to chase later, when it was one missing
+  attribute away from the two bugs being actively worked on.
 
 ### Suit colors were also crossed over (found while verifying the above)
 `Kerbal3DModel.BuildCharacterFromLoadedAttributes` overwrites the preloaded attributes **after**

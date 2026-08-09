@@ -210,7 +210,7 @@ namespace Kerbalkind
             _skinColorControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousSkinColor(_human); LoadHuman(); };
             _skinColorControl.NextButton.clicked += () => { HumanPresets.Instance.NextSkinColor(_human); LoadHuman(); };
 
-            _hairColorControl = new ListPresetControl("skin-color__control", "Hair color");
+            _hairColorControl = new ListPresetControl("hair-color__control", "Hair color");
             _hairColorControl.PrevButton.clicked += () => { HumanPresets.Instance.PreviousHairColor(_human); LoadHuman(); };
             _hairColorControl.NextButton.clicked += () => { HumanPresets.Instance.NextHairColor(_human); LoadHuman(); };
 
