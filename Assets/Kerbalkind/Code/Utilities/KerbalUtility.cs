@@ -19,16 +19,20 @@ namespace Kerbalkind
         public static string NameKey => _kerbalInfo.NameKey ?? "";
         public static string FirstName => _kerbalInfo.Attributes.FirstName ?? "";
         public static string Surname => _kerbalInfo.Attributes.Surname ?? "";
-        public static string HairStyle => _kerbalInfo.Attributes.GetAttribute("HAIRSTYLE")?.ToString() ?? "";
-        public static string Helmet => _kerbalInfo.Attributes.GetAttribute("HELMET")?.ToString() ?? "";
-        public static string Eyes => _kerbalInfo.Attributes.GetAttribute("EYES")?.ToString() ?? "";
         public static string FullName => _kerbalInfo.Attributes.GetFullName();
-        public static string FacialHair => _kerbalInfo.Attributes.GetAttribute("FACIALHAIR")?.ToString() ?? "";
-        public static string FaceDecoration => _kerbalInfo.Attributes.GetAttribute("FACEDECORATION")?.ToString() ?? "";
         public static string Body => _kerbalInfo.Attributes.GetAttribute("BODY")?.ToString() ?? "";
         public static string Head => _kerbalInfo.Attributes.GetAttribute("HEAD")?.ToString() ?? "";
-        public static string FacePaint => _kerbalInfo.Attributes.GetAttribute("FACEPAINT")?.ToString() ?? "";
+        public static string Eyes => _kerbalInfo.Attributes.GetAttribute("EYES")?.ToString() ?? "";
         public static string Biography => _kerbalInfo.Attributes.GetAttribute("BIOGRAPHY")?.ToString() ?? "";
+
+        // The slots the game may leave empty come back as "EMPTY ON PURPOSE" (an EmptyOnPurpose
+        // instance), which is not a preset name. Human.OrNone folds that onto the NONE entry the
+        // preset lists carry, so the cycling buttons can find the current value and step off it.
+        public static string HairStyle => Human.OrNone(_kerbalInfo.Attributes.GetAttribute("HAIRSTYLE")?.ToString());
+        public static string Helmet => Human.OrNone(_kerbalInfo.Attributes.GetAttribute("HELMET")?.ToString());
+        public static string FacialHair => Human.OrNone(_kerbalInfo.Attributes.GetAttribute("FACIALHAIR")?.ToString());
+        public static string FaceDecoration => Human.OrNone(_kerbalInfo.Attributes.GetAttribute("FACEDECORATION")?.ToString());
+        public static string FaceDetail => Human.OrNone(_kerbalInfo.Attributes.GetAttribute("FACEDETAIL")?.ToString());
 
         /// SINGLES ///
 

@@ -60,7 +60,7 @@
     margin-right: 5px;
     margin-top: 5px;
     margin-bottom: 5px;
-    background-image: url('/Assets/Kerbalkind/UI/Images/background_blue_pixelated.png');
+    background-image: url("project://database/Assets/Kerbalkind/UI/Images/background_blue_pixelated.png?fileID=2800000&guid=fa849407c12918d449b5f01d69077623&type=3#background_blue_pixelated");
 }
 
 .left-column__background {
@@ -201,7 +201,7 @@
     border-bottom-left-radius: 10px;
     border-top-right-radius: 10px;
     border-bottom-right-radius: 10px;
-    background-image: url('/Assets/Kerbalkind/UI/Images/background_blue_pixelated_inverted.png');
+    background-image: url("project://database/Assets/Kerbalkind/UI/Images/background_blue_pixelated_inverted.png?fileID=2800000&guid=1f0598caa30ad5944acbfd1b4475266d&type=3#background_blue_pixelated_inverted");
     flex-grow: 1;
 }
 
@@ -211,8 +211,8 @@
     align-items: stretch;
     padding-left: 20px;
     padding-right: 20px;
-    padding-top: 20px;
-    padding-bottom: 20px;
+    padding-top: 10px;
+    padding-bottom: 10px;
     background-color: rgba(28, 34, 42, 0.88);
     border-bottom-left-radius: 10px;
     border-bottom-right-radius: 10px;
@@ -279,7 +279,7 @@
 .close-button__background {
     width: 100%;
     height: 100%;
-    background-image: url('/Assets/Kerbalkind/UI/Images/k2d2_cross.png');
+    background-image: url("project://database/Assets/Kerbalkind/UI/Images/k2d2_cross.png?fileID=2800000&guid=72ff60dab62e32348a5bd4027d959a64&type=3#k2d2_cross");
     -unity-background-image-tint-color: rgb(192, 199, 213);
     -unity-background-scale-mode: scale-to-fit;
 }
@@ -289,27 +289,51 @@
     -unity-text-align: middle-left;
 }
 
+.cust-controls {
+    flex-grow: 1;
+    min-height: 0;
+    margin-top: 5px;
+}
+
+/* min-height makes the content container at least as tall as the scroll viewport - a ScrollView's
+   content container is content-sized by default, so without it there is no free space for
+   justify-content to hand out and the rows stay bunched at the top. When the rows do overflow the
+   viewport the container grows past 100% and space-between has nothing left to distribute, so the
+   list simply scrolls as before. */
+.cust-controls #unity-content-container {
+    padding-right: 5px;
+    min-height: 100%;
+    justify-content: space-between;
+}
+
 .list-preset {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    height: 45px;
+    height: 25px;
+    flex-shrink: 0;
+    font-size: 12px;
 }
 
 .list-preset__type {
-    width: 30%;
+    width: 20%;
     flex-grow: 1;
 }
 
 .list-preset__buttons {
     width: 8%;
+    height: 50%;
+    max-height: 50%;
+    min-height: 50%;
 }
 
 .list-preset__value {
     width: 40%;
     -unity-text-align: middle-center;
     white-space: normal;
+    flex-grow: 1;
+    -unity-text-auto-size: best-fit 8px 12px;
 }
 
 .culture-select__root {
@@ -321,7 +345,7 @@
 }
 
 .culture-select__title {
-    -unity-font-definition: url('project://database/Packages/uitkforksp2.controls/Assets/Theme/Fonts/LEDCounter7/led_counter-7%20SDF.asset?fileID=11400000&guid=33e1e97b69ec355479ba49006381fc06&type=2#led_counter-7 SDF');
+    -unity-font-definition: url("project://database/Packages/uitkforksp2.controls/Assets/Theme/Fonts/LEDCounter7/led_counter-7%20SDF.asset?fileID=11400000&guid=33e1e97b69ec355479ba49006381fc06&type=2#led_counter-7 SDF");
     font-size: var(--unity-metrics-default-font_very_big_size);
     color: rgb(255, 255, 255);
 }
@@ -347,7 +371,7 @@
     padding-right: 10px;
     padding-top: 10px;
     padding-bottom: 10px;
-    -unity-font-definition: url('project://database/Packages/uitkforksp2.controls/Assets/Theme/Fonts/LEDCounter7/led_counter-7%20SDF.asset?fileID=11400000&guid=33e1e97b69ec355479ba49006381fc06&type=2#led_counter-7 SDF');
+    -unity-font-definition: url("project://database/Packages/uitkforksp2.controls/Assets/Theme/Fonts/LEDCounter7/led_counter-7%20SDF.asset?fileID=11400000&guid=33e1e97b69ec355479ba49006381fc06&type=2#led_counter-7 SDF");
     font-size: 40px;
     -unity-text-align: middle-center;
     background-color: rgba(0, 0, 0, 0.78);
@@ -376,7 +400,7 @@
 }
 
 .culture-control--empty {
-    background-image: url('/Assets/Kerbalkind/UI/Images/no_culture_image.png');
+    background-image: url("project://database/Assets/Kerbalkind/UI/Images/no_culture_image.png?fileID=2800000&guid=5f83f15a8750cac4a9d9275db6a1bd3b&type=3#no_culture_image");
     -unity-background-image-tint-color: rgba(255, 255, 255, 0.47);
 }
 
@@ -400,6 +424,7 @@
     height: 30px;
     width: 100%;
     align-items: center;
+    flex-shrink: 0;
 }
 
 .color-change__label {

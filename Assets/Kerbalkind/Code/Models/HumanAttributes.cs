@@ -11,11 +11,34 @@ namespace Kerbalkind
         public T Value { get; set; }
         public Type ValueType { get; set; }
         public string AttachToName { get; set; }
+
+        /// <summary>
+        /// True for the appearance slots the game is allowed to leave empty - the ones whose range
+        /// rule in KerbalVarietyRangeRules.json carries a probabilityOfEmpty (hair style, facial
+        /// hair, face decoration, face detail) plus the helmet, which we let the player take off.
+        /// For these, <see cref="Human.None"/> is a real choice rather than "no value supplied".
+        /// </summary>
+        public bool IsOptional { get; set; }
+
         public VarietyPreloadInfo Variety => new VarietyPreloadInfo(Value, ValueType, AttachToName);
+
         public void ApplyAttribute(KerbalInfo kerbal, T value)
         {
-            if (value == null || value.ToString().ToUpperInvariant().Contains("EMPTY"))
+            if (Human.IsNone(value?.ToString()))
+            {
+                // A slot with no empty state has nothing to write here - the value is simply absent,
+                // so leave whatever the game already has (the original behaviour, which also keeps a
+                // biography that happens to contain the word "empty" from being wiped).
+                if (!IsOptional)
+                    return;
+
+                // An optional slot has to be emptied the way the game empties it: a preload info
+                // whose value is an EmptyOnPurpose instance. Kerbal3DModel skips those, but writes
+                // the value straight into an addressable key otherwise - so storing the literal
+                // string would send it looking for "none.prefab".
+                kerbal.Attributes.SetAttribute(Key, new VarietyPreloadInfo(new EmptyOnPurpose(), ValueType, AttachToName));
                 return;
+            }
 
             Value = value;
             // KerbalAttributes is a struct returned by the property, but SetAttribute mutates the
@@ -61,6 +84,7 @@ namespace Kerbalkind
             Key = "HAIRSTYLE";
             ValueType = typeof(GameObject);
             AttachToName = "bone_kerbal_head";
+            IsOptional = true;
         }
     }
 
@@ -71,6 +95,7 @@ namespace Kerbalkind
             Key = "HELMET";
             ValueType = typeof(GameObject);
             AttachToName = "bone_kerbal_helmet";
+            IsOptional = true;
         }
     }
 
@@ -131,6 +156,7 @@ namespace Kerbalkind
             Key = "FACIALHAIR";
             ValueType = typeof(GameObject);
             AttachToName = null;
+            IsOptional = true;
         }
     }
 
@@ -141,6 +167,7 @@ namespace Kerbalkind
             Key = "FACEDECORATION";
             ValueType = typeof(GameObject);
             AttachToName = "bone_kerbal_head";
+            IsOptional = true;
         }
     }
 
@@ -254,13 +281,26 @@ namespace Kerbalkind
         }
     }
 
-    public class FacePaintAttribute : HumanAttribute<string>
+    /// <summary>
+    /// The freckles / rouge / beauty-mark overlay painted onto the head texture.
+    /// </summary>
+    /// <remarks>
+    /// PORT NOTE: this used to be a "FACEPAINT" attribute holding a plain string, and it never did
+    /// anything. The game has no FACEPAINT attribute - the string appears nowhere in
+    /// Assembly-CSharp or in any kerbal_variety text asset. The real attribute is FACEDETAIL,
+    /// declared in KerbalAttributes_EVA.json against the KERBAL_FACEDETAIL_OPTIONS range rule, and
+    /// its value is a Texture2D addressable key. Kerbal3DModel only preloads attributes whose
+    /// valueType is GameObject or Texture2D, so a string-typed one was dropped before anything ever
+    /// looked the value up: it was written to the kerbal and silently never rendered.
+    /// </remarks>
+    public class FaceDetailAttribute : HumanAttribute<string>
     {
-        public FacePaintAttribute()
+        public FaceDetailAttribute()
         {
-            Key = "FACEPAINT";
-            ValueType = typeof(string);
+            Key = "FACEDETAIL";
+            ValueType = typeof(Texture2D);
             AttachToName = null;
+            IsOptional = true;
         }
     }
 

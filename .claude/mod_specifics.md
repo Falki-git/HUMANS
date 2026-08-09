@@ -84,9 +84,13 @@ Small, self-contained mod (~25 source files). The pieces:
   nationality & skin-type tables, suit colours, biographies), `Nation` (flag + name lists),
   `SkinColor`/`HairColor`/`Head`/`Enums`.
 - **`HumanAttributes.cs`** — a `HumanAttribute<T>` wrapper plus ~28 subclasses (`NAME`,
-  `SURNAME`, `SKINCOLOR`, `HAIRCOLOR`, `HEAD`, `EYES`, `TEAMCOLOR1/2`, `BODY`, `FACEPAINT`,
+  `SURNAME`, `SKINCOLOR`, `HAIRCOLOR`, `HEAD`, `EYES`, `TEAMCOLOR1/2`, `BODY`, `FACEDETAIL`,
   `ORIGINTYPE`, `RAW_CUSTOM_NAME`, `STUPIDITY`/`BRAVERY`/… etc.). Each maps a game **variety
   attribute key** to a `VarietyPreloadInfo` and writes it via `kerbal.Attributes.SetAttribute`.
+  Attributes flagged `IsOptional` (`HAIRSTYLE`, `HELMET`, `FACIALHAIR`, `FACEDECORATION`,
+  `FACEDETAIL` — the slots whose range rule carries a `probabilityOfEmpty`) accept
+  `Human.None` and clear the slot by writing the game's `EmptyOnPurpose` sentinel; the rest
+  treat an empty value as "not supplied" and leave the kerbal alone.
 - **Presets** — `HumanPresets` (loads `skin_color`, `hair_color`, `hair_style`, `body`, `head`,
   … JSON preset lists; provides weighted random pickers and prev/next cyclers used by the GUI),
   `CultureNationPresets` (loads `culture_presets.json` + `nation_presets.json`, attaches
@@ -169,8 +173,39 @@ part most likely to have shifted between game versions.
 Data-driven via JSON preset files (legacy `dist/.../Humans/data/`):
 `culture_presets.json`, `nation_presets.json`, `skin_color_presets.json`,
 `hair_color_presets.json`, `hair_style_presets.json`, `body_presets.json`, `head_presets.json`,
-`face_paint_presets.json`, `facial_hair_presets.json`, `eyes_presets.json`, `helmet_presets.json`,
+`face_detail_presets.json`, `facial_hair_presets.json`, `eyes_presets.json`, `helmet_presets.json`,
 `face_decoration_presets.json` (+ `Campaigns.json` is runtime save state, not shipped).
+
+Every list except the colour ones holds **addressable asset keys**, which is what makes them
+work: `Kerbal3DModel` resolves a variety value as `value.ToLowerInvariant() + ".prefab"`
+(GameObject) or `+ ".png"` (Texture2D), so any shipped asset is usable whether or not the game
+lists it in a category. The game's own catalogues — `KerbalVarietyGameObjectCategories.json`,
+`KerbalVarietyRangeRules.json`, `KerbalAttributes_EVA.json`, `*_weighted_options` — live in
+`KSP2_x64_Data/StreamingAssets/aa/StandaloneWindows64/kerbal_variety_text_assets_all.bundle`,
+and the per-asset prefab names are readable straight off the `kerbal_variety_assets_*.bundle`
+filenames in that same folder. Check both before adding or renaming a preset: a key with no
+matching asset fails silently (nothing loads, nothing is logged).
+
+**A shipped asset is not automatically a wearable one.** There are three attribute sets, and they
+disagree about `BODY`: `KERBALATTRIBUTES_EVA` (what every roster kerbal and every portrait is
+built with) and `KerbalAttributes_PictureDay` bind it to `KERBAL_SPACESUIT_OPTIONS`, a category
+holding only `BODY_SPACESUIT_01`, while `KerbalAttributes_Colonist` (the jumpsuited KSC crowd)
+binds it to `KERBAL_JUMPSUIT_OPTIONS`. `KERBAL_BODY_OPTIONS`, the rule over all six bodies, is
+referenced by **no** attribute set. Putting a non-spacesuit body on an EVA model applies cleanly
+and then throws a `NullReferenceException` out of `Kerbal3DModel` on `_modelsRoot.SetActive(...)`
+once the attribute loop finishes — the object tagged `KerbalEVAModelsRoot` ships inside the
+spacesuit body. Hence `body_presets.json` holds one entry and `Human.SanitizeBody` enforces it.
+Before exposing any new preset in the UI, check which range rule the EVA set actually binds the
+attribute to, not just which assets exist.
+
+**HELMET is defaulted, not read back.** Its EVA range rule carries a `probabilityOfEmpty` and the
+category holds a hardhat, so a stock roster comes out a mix of `HELM_SPACESUIT_01` / `NONE` /
+`HAT_HARDHAT_01` (measured on two test campaigns: 6 helmets, 14 bare, 1 hardhat out of 21).
+`Human.InitializeUniversalAttributes` therefore ignores `KerbalUtility.Helmet` and writes
+`Human.DefaultHelmet` instead, so every kerbal is humanized wearing the spacesuit helmet; the
+player takes it off deliberately via the Helmet cycler's `NONE`. Only the *initial* value is
+forced — a stored `NONE` is a real choice and is re-applied unchanged on every model build, so a
+campaign humanized before this change keeps whatever the dice gave it.
 Cultures hold weighted nationality/skin-type tables + suit colours + biographies; skin/hair
 colours are `Color32` + type/name (+ weight). Images: `assets/images/nation_flags/*.png`,
 `assets/images/culture_pictures/*.png`, `icon.png`. UI: `HUMANS.uxml` + `HUMANS.uss`
