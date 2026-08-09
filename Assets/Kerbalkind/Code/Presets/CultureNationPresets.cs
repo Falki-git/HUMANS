@@ -89,7 +89,9 @@ namespace Kerbalkind
 
             kerbalCulture.Picture = ModAssets.LoadTexture($"images/culture_pictures/{KERBALCULTURE}.png");
 
-            Cultures.Add(kerbalCulture);
+            // First in the list, so Kerbalkind leads the culture picker - the picker just enumerates
+            // Cultures in order. Every other lookup is by name, so the index is safe to change.
+            Cultures.Insert(0, kerbalCulture);
         }
 
         public void LoadDefaultKerbalFlag()
