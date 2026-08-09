@@ -1,0 +1,25 @@
+{
+  "spec": "2.0",
+  "mod_id": "Kerbalkind",
+  "name": "Kerbalkind",
+  "author": "Falki",
+  "description": "Kerbal identity and appearance overhaul (formerly H.U.M.A.N.S.): nationalities, real names, skin tones, hair and custom suit colours per campaign.",
+  "source": "https://github.com/Falki-git/HUMANS",
+  "version": "1.2.0",
+  "version_check": "TODO",
+  "ksp2_version": {
+    "min": "0.2.9.0",
+    "max": "*"
+  },
+  "dependencies": [
+    {
+      "id": "SpaceWarp2",
+      "version": {
+        "min": "2.0.0",
+        "max": "*"
+      }
+    }
+  ],
+  "conflicts": [],
+  "main_assembly": "Kerbalkind.dll"
+}
