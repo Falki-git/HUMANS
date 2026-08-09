@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9065a46703c44e8fabd263388eaeb6e7, type: 3}
+  m_Name: Kerbalkind
+  m_EditorClassIdentifier: ksp2community.ksp2unitytools.editor::Ksp2UnityTools.Editor.Modding.Mod
+  id: Kerbalkind
+  name: Kerbalkind
+  author: Falki
+  description: 'Kerbal identity and appearance overhaul (formerly H.U.M.A.N.S.):
+    nationalities, real names, skin tones, hair and custom suit colours per campaign.'
+  version: 1.2.0
+  versionCheck: TODO
+  minKsp2Version: 0.2.9.0
+  maxKsp2Version: '*'
+  source: https://github.com/Falki-git/HUMANS
+  allGroup: {fileID: 11400000, guid: 5a87e0751b12f02428f48a7d705ecb02, type: 2}
+  partsGroup: {fileID: 11400000, guid: cb1b5a20b4b97834c82e69c373620009, type: 2}
+  missionsGroup: {fileID: 11400000, guid: 353610725bfcdfb498d5cf9925fcb477, type: 2}
+  celestialBodiesGroup: {fileID: 11400000, guid: a96a14cdc83aaf84eb604c613a8b65b1, type: 2}
+  scienceExperimentGroup: {fileID: 11400000, guid: 08011671def53c74c8bd5d61b1e5a1d7, type: 2}
+  techNodeDataGroup: {fileID: 11400000, guid: 492f7b53cb2114547b92b0dbc808fde4, type: 2}
+  resourcesGroup: {fileID: 0}
+  addressablesProfileId: cc65faa19841edf41be5618166fe2c02
+  dependencies:
+  - id: SpaceWarp2
+    min: 2.0.0
+    max: '*'
+  incompatibilities: []
